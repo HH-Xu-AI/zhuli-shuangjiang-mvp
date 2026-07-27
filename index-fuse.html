@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>岐黄智筛 · ZL-SJD 数据架构指挥中心 v3.0 融合版</title>
+<style>
+:root {
+  --bg-deep: #06080f;
+  --bg-primary: #0a0e1a;
+  --bg-card: rgba(15, 23, 42, 0.9);
+  --bg-card-hover: rgba(20, 30, 55, 0.95);
+  --border: rgba(0, 137, 59, 0.25);
+  --border-bright: rgba(0, 212, 255, 0.5);
+  --quality: #00893b;
+  --quality-bright: #00d97e;
+  --efficacy: #00d4ff;
+  --mechanism: #a855f7;
+  --invivo: #ff8c42;
+  --decision: #ffd700;
+  --green: #00893b;
+  --green-bright: #00d97e;
+  --cyan: #00d4ff;
+  --yellow: #ffd700;
+  --red: #ff4757;
+  --purple: #a855f7;
+  --orange: #ff8c42;
+  --text: #e2e8f0;
+  --text-dim: #94a3b8;
+  --text-faint: #475569;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-deep);
+  color: var(--text); overflow-x: hidden; min-height: 100vh;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(0,137,59,0.08), transparent 50%),
+    radial-gradient(ellipse at 80% 100%, rgba(0,212,255,0.06), transparent 50%),
+    linear-gradient(rgba(0,137,59,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,137,59,0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+.app { max-width: 1920px; margin: 0 auto; padding: 16px; }
+
+/* === Header === */
+.header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 24px; background: var(--bg-card);
+  border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px;
+  backdrop-filter: blur(20px);
+}
+.header h1 {
+  font-size: 20px; font-weight: 700;
+  background: linear-gradient(135deg, var(--green-bright), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.header-meta { display: flex; gap: 12px; align-items: center; }
+.meta-chip {
+  font-size: 11px; padding: 3px 10px; border-radius: 20px;
+  background: rgba(0,0,0,0.4); border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.meta-chip strong { color: var(--cyan); }
+
+/* === 主布局 === */
+.layout {
+  display: flex; gap: 14px; align-items: flex-start;
+}
+.layout-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.layout-right {
+  width: 420px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px;
+  position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto;
+}
+.layout-right::-webkit-scrollbar { width: 4px; }
+.layout-right::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.dash-section-title {
+  font-size: 12px; font-weight: 700; color: var(--cyan);
+  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.dash-section-title::before {
+  content: ''; width: 3px; height: 14px; background: var(--green-bright); border-radius: 2px;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* === 通用卡片 === */
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px; margin-bottom: 0;
+  backdrop-filter: blur(20px); transition: all 0.3s;
+}
+.card:hover { border-color: rgba(0,137,59,0.4); }
+.card-title {
+  font-size: 14px; font-weight: 600; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px; color: var(--text);
+}
+.card-title::before {
+  content: ''; width: 3px; height: 16px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--green-bright), var(--cyan));
+}
+.muted { color: var(--text-dim); font-size: 12px; }
+.faint { color: var(--text-faint); font-size: 11px; }
+.mono { font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace; }
+
+/* === V2 卡片瀑布：流水线渲染 === */
+.cascade-canvas {
+  width: 100%; min-height: 520px; padding: 8px 4px;
+}
+.cascade-columns {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+  align-items: start;
+}
+.cascade-column {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.cascade-phase-head {
+  text-align: center; padding: 10px 6px; border-radius: 10px;
+  font-size: 13px; font-weight: 700; margin-bottom: 4px;
+  border: 1px solid; position: relative;
+}
+.cascade-phase-head .phase-num {
+  display: block; font-size: 10px; font-weight: 400; opacity: 0.8; margin-top: 2px;
+}
+.cascade-phase-head .phase-total {
+  position: absolute; top: 4px; right: 6px; font-size: 9px;
+  background: rgba(0,0,0,0.5); padding: 1px 6px; border-radius: 8px; font-weight: 600;
+}
+.cascade-phase-head.quality { color: var(--quality-bright); background: rgba(0,137,59,0.12); border-color: rgba(0,217,126,0.4); }
+.cascade-phase-head.efficacy { color: var(--efficacy); background: rgba(0,212,255,0.12); border-color: rgba(0,212,255,0.4); }
+.cascade-phase-head.mechanism { color: var(--mechanism); background: rgba(168,85,247,0.12); border-color: rgba(168,85,247,0.4); }
+.cascade-phase-head.invivo { color: var(--invivo); background: rgba(255,140,66,0.12); border-color: rgba(255,140,66,0.4); }
+.cascade-phase-head.decision { color: var(--decision); background: rgba(255,215,0,0.12); border-color: rgba(255,215,0,0.4); }
+
+/* 数据卡片 */
+.data-card {
+  position: relative; background: var(--bg-card); border-radius: 10px;
+  padding: 12px 12px 12px 16px; cursor: pointer; transition: all 0.3s;
+  border: 1px solid rgba(255,255,255,0.06);
+  border-left-width: 4px; animation: fadeIn 0.4s ease both;
+}
+.data-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.data-card.quality { border-left-color: var(--quality-bright); }
+.data-card.efficacy { border-left-color: var(--efficacy); }
+.data-card.mechanism { border-left-color: var(--mechanism); }
+.data-card.invivo { border-left-color: var(--invivo); }
+.data-card.decision { border-left-color: var(--decision); }
+.data-card.quality:hover { box-shadow: 0 8px 24px rgba(0,217,126,0.25); }
+.data-card.efficacy:hover { box-shadow: 0 8px 24px rgba(0,212,255,0.25); }
+.data-card.mechanism:hover { box-shadow: 0 8px 24px rgba(168,85,247,0.25); }
+.data-card.invivo:hover { box-shadow: 0 8px 24px rgba(255,140,66,0.25); }
+.data-card.decision:hover { box-shadow: 0 8px 24px rgba(255,215,0,0.25); }
+
+.data-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.card-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; padding: 2px 8px; border-radius: 6px;
+  font-family: 'Cascadia Code', monospace;
+}
+.data-card.quality .card-badge { background: rgba(0,217,126,0.18); color: var(--quality-bright); }
+.data-card.efficacy .card-badge { background: rgba(0,212,255,0.18); color: var(--efficacy); }
+.data-card.mechanism .card-badge { background: rgba(168,85,247,0.18); color: var(--mechanism); }
+.data-card.invivo .card-badge { background: rgba(255,140,66,0.18); color: var(--invivo); }
+.data-card.decision .card-badge { background: rgba(255,215,0,0.18); color: var(--decision); }
+
+.card-records {
+  font-size: 11px; font-weight: 700; color: var(--text); font-family: monospace;
+}
+.card-records .unit { font-size: 9px; color: var(--text-faint); font-weight: 400; margin-left: 2px; }
+
+.card-name { font-size: 13px; color: var(--text); line-height: 1.35; margin-bottom: 4px; }
+
+/* 关键统计指标（看板矩阵核心特征） */
+.card-keystats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+.keystat-item {
+  text-align: center; padding: 4px 2px;
+  background: rgba(0,0,0,0.2); border-radius: 6px;
+}
+.keystat-value {
+  font-size: 14px; font-weight: 700; color: var(--cyan);
+  font-family: 'Cascadia Code', monospace;
+}
+.keystat-unit {
+  font-size: 9px; color: var(--text-faint); font-weight: 400; margin-left: 2px;
+}
+.keystat-label {
+  font-size: 9px; color: var(--text-dim); margin-top: 2px;
+}
+
+.card-feedback-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.fb-tag {
+  font-size: 9px; padding: 1px 6px; border-radius: 8px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.fb-tag.triggered { background: rgba(255,71,87,0.2); color: var(--red); border: 1px solid rgba(255,71,87,0.5); }
+.fb-tag.resolved { background: rgba(0,217,126,0.2); color: var(--green-bright); border: 1px solid rgba(0,217,126,0.5); }
+.fb-tag.pending { background: rgba(255,215,0,0.12); color: var(--yellow); border: 1px solid rgba(255,215,0,0.4); }
+.fb-tag:hover { transform: scale(1.08); }
+
+.gate-marker {
+  position: absolute; top: -7px; right: -7px; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--bg-deep); border: 2px solid var(--yellow);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; color: var(--yellow);
+  box-shadow: 0 0 10px rgba(255,215,0,0.4);
+  animation: gatePulse 3s infinite;
+}
+@keyframes gatePulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255,215,0,0.4); }
+  50% { box-shadow: 0 0 20px rgba(255,215,0,0.7); }
+}
+
+.flow-arrow-col { position: relative; }
+.flow-arrow-col::after {
+  content: '→'; position: absolute; top: 50%; right: -13px; transform: translateY(-50%);
+  font-size: 18px; color: var(--text-faint); pointer-events: none; z-index: 2;
+  text-shadow: 0 0 6px rgba(0,212,255,0.3);
+}
+.cascade-column:last-child .flow-arrow-col::after { display: none; }
+
+.data-card.decision {
+  background: linear-gradient(135deg, rgba(255,215,0,0.08), rgba(15,23,42,0.95));
+  border: 1px solid rgba(255,215,0,0.4);
+}
+.data-card.decision .card-name { color: var(--decision); font-weight: 600; }
+
+/* === 反馈回路列表 === */
+.feedback-list-item {
+  display: flex; align-items: center; gap: 8px; padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.feedback-list-item:last-child { border-bottom: none; }
+
+/* === 审核关卡列表 === */
+.gate-list-item {
+  padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.gate-list-item:last-child { border-bottom: none; }
+
+/* === 抽屉详情面板 === */
+.drawer-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+}
+.drawer-overlay.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: -560px; width: 540px; height: 100vh;
+  background: var(--bg-primary); border-left: 1px solid var(--border-bright);
+  z-index: 101; transition: right 0.4s cubic-bezier(0.4,0,0.2,1);
+  overflow-y: auto; padding: 20px;
+}
+.drawer.open { right: 0; }
+.drawer-close {
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
+  border-radius: 50%; background: rgba(255,71,87,0.15); border: 1px solid var(--red);
+  color: var(--red); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+.drawer-close:hover { background: rgba(255,71,87,0.3); }
+.drawer h2 { font-size: 18px; margin-bottom: 4px; }
+.drawer .drawer-q { font-size: 13px; color: var(--cyan); margin-bottom: 16px; line-height: 1.5; }
+
+.port-table { width: 100%; margin: 8px 0; }
+.port-row {
+  display: grid; grid-template-columns: 100px 1fr; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 12px;
+}
+.port-label { color: var(--text-dim); }
+.port-value { color: var(--text); }
+.port-value.mono { font-size: 11px; color: var(--green-bright); }
+
+.data-sample {
+  background: rgba(0,0,0,0.4); border-radius: 8px; padding: 12px;
+  margin: 8px 0; max-height: 240px; overflow-y: auto; font-size: 11px;
+}
+.data-sample table { width: 100%; border-collapse: collapse; }
+.data-sample th { text-align: left; color: var(--cyan); padding: 4px 8px; border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
+.data-sample td { padding: 3px 8px; border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-dim); }
+.data-sample tr:hover td { background: rgba(0,137,59,0.05); }
+
+.lineage-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0; }
+.lineage-node {
+  padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;
+}
+.lineage-node.source { background: rgba(0,212,255,0.15); border: 1px solid var(--cyan); color: var(--cyan); }
+.lineage-node.process { background: rgba(0,217,126,0.15); border: 1px solid var(--green-bright); color: var(--green-bright); }
+.lineage-node.decision { background: rgba(255,215,0,0.15); border: 1px solid var(--yellow); color: var(--yellow); }
+.lineage-arrow { color: var(--text-faint); font-size: 14px; }
+
+/* 模块间数据流图（看板矩阵核心特征） */
+.dataflow-diagram {
+  display: flex; align-items: center; gap: 12px;
+  margin: 12px 0; padding: 16px;
+  background: rgba(0,0,0,0.3); border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.dataflow-section {
+  flex: 1; display: flex; flex-direction: column; gap: 8px;
+}
+.dataflow-label {
+  font-size: 11px; font-weight: 600; color: var(--cyan);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.dataflow-items {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.dataflow-item {
+  padding: 8px 12px; border-radius: 6px;
+  font-size: 11px; font-weight: 600;
+  text-align: center;
+}
+.dataflow-item.input {
+  background: rgba(0,212,255,0.15); border: 1px solid var(--cyan);
+  color: var(--cyan);
+}
+.dataflow-item.output {
+  background: rgba(0,217,126,0.15); border: 1px solid var(--green-bright);
+  color: var(--green-bright);
+}
+.dataflow-arrow {
+  font-size: 20px; color: var(--text-faint);
+  text-shadow: 0 0 6px rgba(0,212,255,0.3);
+}
+.dataflow-current {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 12px 20px; border-radius: 10px;
+  background: linear-gradient(135deg, rgba(0,212,255,0.1), rgba(0,217,126,0.1));
+  border: 2px solid var(--cyan);
+  box-shadow: 0 0 20px rgba(0,212,255,0.3);
+}
+.dataflow-current-badge {
+  font-size: 18px; font-weight: 800; color: var(--cyan);
+  font-family: 'Cascadia Code', monospace;
+}
+.dataflow-current-name {
+  font-size: 11px; color: var(--text); font-weight: 600;
+}
+
+/* === 数据底座三层架构 === */
+.stack-layer {
+  display: grid; grid-template-columns: 60px 1fr; gap: 12px; align-items: start;
+  margin-bottom: 12px; padding: 12px; border-radius: 10px;
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+  transition: all 0.3s; cursor: pointer;
+}
+.stack-layer:last-child { margin-bottom: 0; }
+.stack-layer:hover { border-color: var(--border-bright); transform: translateX(4px); }
+.stack-layer.l1 { border-left: 4px solid var(--cyan); }
+.stack-layer.l2 { border-left: 4px solid var(--green-bright); }
+.stack-layer.l3 { border-left: 4px solid var(--purple); }
+.stack-badge {
+  text-align: center; padding: 10px 4px; border-radius: 8px;
+  font-size: 20px; font-weight: 800;
+}
+.stack-badge.l1 { background: rgba(0,212,255,0.1); color: var(--cyan); border: 2px solid var(--cyan); }
+.stack-badge.l2 { background: rgba(0,217,126,0.1); color: var(--green-bright); border: 2px solid var(--green-bright); }
+.stack-badge.l3 { background: rgba(168,85,247,0.1); color: var(--purple); border: 2px solid var(--purple); }
+.stack-badge .stack-name { font-size: 9px; font-weight: 400; margin-top: 2px; color: var(--text-dim); }
+.stack-body h3 { font-size: 13px; margin-bottom: 4px; }
+.stack-body .role { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; line-height: 1.4; }
+.stack-body .stores { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+.store-tag {
+  font-size: 9px; padding: 1px 6px; border-radius: 4px;
+  background: rgba(0,0,0,0.4); border: 1px solid var(--border); color: var(--text-dim);
+}
+
+.data-dashboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 10px; margin-top: 10px; }
+.dash-cell {
+  background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px; text-align: center; cursor: pointer; transition: all 0.3s;
+}
+.dash-cell:hover { border-color: var(--cyan); background: rgba(0,212,255,0.05); transform: translateY(-2px); }
+.dash-cell .dash-val { font-size: 20px; font-weight: 800; color: var(--cyan); }
+.dash-cell .dash-label { font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+.dash-cell .dash-pct { font-size: 9px; color: var(--text-faint); }
+
+.graph-topology {
+  position: relative; width: 100%; height: 340px; margin-top: 10px;
+  background: radial-gradient(ellipse at center, rgba(0,137,59,0.06), transparent 70%);
+  border-radius: 10px; border: 1px solid var(--border);
+}
+.graph-svg { width: 100%; height: 100%; }
+.graph-node-circle {
+  cursor: pointer; transition: all 0.3s;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+.graph-node-circle:hover { r: 22; }
+.graph-node-label { font-size: 9px; fill: var(--text-dim); text-anchor: middle; pointer-events: none; }
+.graph-edge { stroke: rgba(0,137,59,0.2); stroke-width: 1; }
+.graph-edge.highlighted { stroke: var(--cyan); stroke-width: 2; }
+
+.ai-path-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.ai-path-card {
+  background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; cursor: pointer; transition: all 0.3s;
+}
+.ai-path-card:hover { border-color: var(--purple); background: rgba(168,85,247,0.05); }
+.ai-path-card h4 { font-size: 12px; color: var(--purple); margin-bottom: 4px; }
+.ai-path-card .desc { font-size: 10px; color: var(--text-dim); margin-bottom: 6px; line-height: 1.4; }
+.ai-path-card .demo {
+  font-family: monospace; font-size: 9px; background: rgba(0,0,0,0.5);
+  padding: 8px; border-radius: 4px; color: var(--green-bright);
+  max-height: 0; overflow: hidden; transition: max-height 0.4s;
+}
+.ai-path-card.expanded .demo { max-height: 280px; overflow-y: auto; }
+
+/* === MCDM预测引擎 === */
+.slider-group { margin-bottom: 14px; }
+.slider-group h4 {
+  font-size: 12px; margin-bottom: 6px; padding-bottom: 4px;
+  border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+}
+.slider-group.tier-l1 h4 { color: var(--red); }
+.slider-group.tier-l2 h4 { color: var(--cyan); }
+.slider-group.tier-l3 h4 { color: var(--purple); }
+.slider-row {
+  display: grid; grid-template-columns: 110px 1fr 38px 42px; gap: 6px;
+  align-items: center; padding: 5px 0; font-size: 11px;
+}
+.slider-row input[type=range] {
+  -webkit-appearance: none; height: 5px; border-radius: 3px; outline: none;
+}
+.slider-row input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--text); cursor: pointer; border: 2px solid var(--bg-deep);
+  box-shadow: 0 0 6px currentColor;
+}
+.slider-row.l1 input[type=range] { background: linear-gradient(90deg, var(--red), rgba(255,71,87,0.2)); }
+.slider-row.l2 input[type=range] { background: linear-gradient(90deg, var(--cyan), rgba(0,212,255,0.2)); }
+.slider-row.l3 input[type=range] { background: linear-gradient(90deg, var(--purple), rgba(168,85,247,0.2)); }
+.score-val { font-weight: 700; text-align: right; }
+.weight-val { font-size: 9px; color: var(--text-faint); text-align: right; }
+
+.score-display { text-align: center; padding: 14px; }
+.score-big {
+  font-size: 48px; font-weight: 800;
+  background: linear-gradient(135deg, var(--green-bright), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.score-label { font-size: 11px; color: var(--text-dim); }
+.score-verdict {
+  display: inline-block; margin-top: 6px; font-size: 16px; font-weight: 700;
+  padding: 4px 18px; border-radius: 8px;
+}
+.score-verdict.go { background: rgba(0,217,126,0.2); color: var(--green-bright); border: 1px solid var(--green-bright); }
+.score-verdict.nogo { background: rgba(255,71,87,0.2); color: var(--red); border: 1px solid var(--red); }
+.score-breakdown { display: flex; justify-content: space-around; margin-top: 10px; font-size: 11px; }
+.score-breakdown-item { text-align: center; }
+.score-breakdown-val { font-size: 16px; font-weight: 700; }
+
+.preset-btns { display: flex; gap: 6px; margin-top: 10px; }
+.preset-btn {
+  flex: 1; padding: 7px 4px; font-size: 10px; cursor: pointer; border-radius: 6px;
+  border: 1px solid var(--border); background: rgba(0,0,0,0.4); color: var(--text-dim);
+  transition: all 0.3s; text-align: center;
+}
+.preset-btn:hover { color: var(--text); border-color: var(--cyan); }
+.preset-btn.active { background: rgba(0,212,255,0.15); color: var(--cyan); border-color: var(--cyan); }
+
+.layout-right .card { max-height: none; }
+#sliderPanel { max-height: 380px; overflow-y: auto; }
+#sliderPanel::-webkit-scrollbar { width: 3px; }
+#sliderPanel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.cascade-legend {
+  display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; padding: 10px 14px;
+  background: rgba(0,0,0,0.3); border-radius: 8px; font-size: 11px; color: var(--text-dim);
+}
+.cascade-legend .leg-item { display: flex; align-items: center; gap: 5px; }
+.cascade-legend .leg-color { width: 14px; height: 4px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🔬 岐黄智筛 · ZL-SJD 数据架构指挥中心 <span style="color:var(--green-bright);-webkit-text-fill-color:var(--green-bright)">v3.0 融合版</span></h1>
+    <div class="header-meta">
+      <span class="meta-chip"><strong id="metaModules">7</strong> 模块</span>
+      <span class="meta-chip"><strong id="metaRecords">1395</strong> 条记录</span>
+      <span class="meta-chip"><strong>3</strong> 审核门</span>
+      <span class="meta-chip"><strong>4</strong> 反馈回路</span>
+      <span class="meta-chip"><strong id="metaDecision">GO</strong></span>
+      <span class="meta-chip" style="color:var(--green-bright)">v3.0</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- 左侧：流水线全景 + 反馈 + 关卡 -->
+    <div class="layout-left">
+      <div class="card">
+        <div class="dash-section-title">🔄 数据流水线 · 卡片瀑布（5阶段 → 筛选到决策）</div>
+        <div class="muted" style="margin-bottom:10px;font-size:11px">
+          点击任意卡片查看孪生数据 · 列间 <span style="color:var(--cyan)">→</span> 表示流向 · 🔴红色标签=触发反馈 · 🟢绿色标签=已解除 · ⬡黄色圆=审核关卡
+        </div>
+        <div class="cascade-canvas" id="pipelineCanvas"></div>
+        <div class="cascade-legend" id="cascadeLegend"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="card">
+          <div class="dash-section-title">🔗 反馈回路 · 数据的环状流动</div>
+          <div id="feedbackList"></div>
+        </div>
+        <div class="card">
+          <div class="dash-section-title">⬡ 审核关卡 · 人机协同决策</div>
+          <div id="gateList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：底座架构 + MCDM引擎 + 调参 -->
+    <div class="layout-right">
+      <div class="card">
+        <div class="dash-section-title">🏗️ 数据底座 · 三层架构</div>
+        <div class="muted" style="margin-bottom:10px;font-size:11px">L1事实 → L2图谱 → L3检索 · 点击下钻</div>
+        <div id="stackLayers"></div>
+      </div>
+      <div class="card">
+        <div class="dash-section-title">📊 MCDM 实时评分</div>
+        <div id="scorePanel" style="margin-bottom:10px"></div>
+        <canvas id="radarCanvas" width="400" height="320" style="width:100%;max-width:380px;display:block;margin:0 auto"></canvas>
+      </div>
+      <div class="card">
+        <div class="dash-section-title">🎛️ 12维度调参 · 拖动实时联动</div>
+        <div id="sliderPanel"></div>
+        <div id="presetBtns" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 抽屉 -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  <div id="drawerContent"></div>
+</div>
+
+<script>
+const DATA = {"meta": {"title": "岐黄智筛 · ZL-SJD 数据架构指挥中心 v3.0 融合版", "subtitle": "V2卡片瀑布 × 看板矩阵 · 7模块全流程", "version": "3.0", "date": "2026-07-28", "totalModules": 7, "totalFiles": 24, "totalRecords": 1395}, "phases": {"quality": {"name": "① 质量控制", "sub": "毒理预警", "modules": ["M6"]}, "efficacy": {"name": "② 成分·靶点", "sub": "虚拟筛选+AI模型", "modules": ["M1", "M5"]}, "mechanism": {"name": "③ 组学", "sub": "多组学数字孪生", "modules": ["M2", "M3"]}, "invivo": {"name": "④ 体内", "sub": "类器官芯片", "modules": ["M4"]}, "decision": {"name": "⑤ 决策", "sub": "MCDM综合决策", "modules": ["M7"]}}, "modules": {"M1": {"id": "M1", "name": "虚拟筛选", "phase": "efficacy", "icon": "🧬", "question": "哪些成分最可能有效？", "goal": "从158个化合物中筛选出Top20候选成分", "experiment": "分子对接 + 网络药理学", "keyStats": [{"label": "化合物库", "value": "158", "unit": "个"}, {"label": "靶点网络", "value": "220", "unit": "个"}, {"label": "Top候选", "value": "20", "unit": "个"}], "dataFlow": {"inputs": ["外部数据库", "文献挖掘"], "outputs": ["M4 类器官芯片验证", "M5 AI预测模型"]}, "files": [{"name": "M1-2_三味药化合物库_158成分.csv", "label": "化合物库", "type": "csv", "size": 2.0, "records": 28}, {"name": "M1-3_分子对接打分.csv", "label": "对接打分", "type": "csv", "size": 15.0, "records": 280}, {"name": "M1-4_Top20候选成分.csv", "label": "Top20候选", "type": "csv", "size": 0.5, "records": 20}], "totalRecords": 328, "totalSize": 17.5, "samples": {"化合物库": [{"﻿compound": "Monacolin K", "source": "红曲", "formula": "C24H36O5", "mw": "404.5", "target_info": "HMGCR抑制剂", "logp": "2.2", "hbd": "3", "hba": "5", "tpsa": "117.2", "lipinski_pass": "True"}, {"﻿compound": "Monascin", "source": "红曲", "formula": "C21H26O5", "mw": "358.4", "target_info": "PPARγ激动剂", "logp": "2.5", "hbd": "3", "hba": "4", "tpsa": "181.1", "lipinski_pass": "True"}, {"﻿compound": "Ankaflavin", "source": "红曲", "formula": "C23H30O5", "mw": "386.5", "target_info": "PPARγ/NF-κB调节", "logp": "3.9", "hbd": "2", "hba": "5", "tpsa": "123.6", "lipinski_pass": "True"}, {"﻿compound": "Rubropunctatin", "source": "红曲", "formula": "C21H22O5", "mw": "354.4", "target_info": "抗炎", "logp": "4.8", "hbd": "5", "hba": "5", "tpsa": "187.6", "lipinski_pass": "True"}, {"﻿compound": "Monaphilone A", "source": "红曲", "formula": "C23H28O6", "mw": "400.5", "target_info": "抗氧化", "logp": "4.7", "hbd": "1", "hba": "10", "tpsa": "129.6", "lipinski_pass": "True"}, {"﻿compound": "Citrinin", "source": "红曲", "formula": "C13H14O5", "mw": "250.3", "target_info": "毒性成分(需控制)", "logp": "3.1", "hbd": "3", "hba": "3", "tpsa": "153.9", "lipinski_pass": "True"}, {"﻿compound": "γ-Aminobutyric acid", "source": "红曲", "formula": "C4H9NO2", "mw": "103.1", "target_info": "神经调节", "logp": "1.1", "hbd": "5", "hba": "7", "tpsa": "65.2", "lipinski_pass": "True"}, {"﻿compound": "Dimerumic acid", "source": "红曲", "formula": "C16H20O6", "mw": "308.3", "target_info": "抗氧化", "logp": "3.0", "hbd": "0", "hba": "7", "tpsa": "187.4", "lipinski_pass": "False"}], "对接打分": [{"﻿compound": "Monaphilone A", "source": "红曲", "target": "G6PC", "module": "糖代谢", "docking_score": "-12.0", "binding_energy": "-14.4", "hbond_count": "3", "hydrophobic_contacts": "4"}, {"﻿compound": "Nobiletin", "source": "陈皮", "target": "IL4", "module": "炎症反应", "docking_score": "-12.0", "binding_energy": "-14.4", "hbond_count": "5", "hydrophobic_contacts": "3"}, {"﻿compound": "Luteolin", "source": "陈皮", "target": "IL6", "module": "炎症反应", "docking_score": "-12.0", "binding_energy": "-14.4", "hbond_count": "4", "hydrophobic_contacts": "4"}, {"﻿compound": "Ferulic acid", "source": "鲜竹沥", "target": "LDLR", "module": "脂质代谢", "docking_score": "-12.0", "binding_energy": "-14.4", "hbond_count": "4", "hydrophobic_contacts": "0"}, {"﻿compound": "Chlorogenic acid", "source": "鲜竹沥", "target": "IL4", "module": "炎症反应", "docking_score": "-12.0", "binding_energy": "-14.4", "hbond_count": "4", "hydrophobic_contacts": "0"}, {"﻿compound": "Syringic acid", "source": "鲜竹沥", "target": "AGTR1", "module": "血管内皮", "docking_score": "-11.9", "binding_energy": "-14.2", "hbond_count": "3", "hydrophobic_contacts": "4"}, {"﻿compound": "Kaempferol", "source": "陈皮", "target": "ACLY", "module": "脂质代谢", "docking_score": "-11.9", "binding_energy": "-14.3", "hbond_count": "1", "hydrophobic_contacts": "2"}, {"﻿compound": "Dimerumic acid", "source": "红曲", "target": "SCD1", "module": "脂质代谢", "docking_score": "-11.9", "binding_energy": "-14.3", "hbond_count": "4", "hydrophobic_contacts": "7"}], "Top20候选": [{"﻿compound": "Neohesperidin", "avg_docking_score": "-9.22", "rank": "1"}, {"﻿compound": "Hesperetin", "avg_docking_score": "-9.2", "rank": "2"}, {"﻿compound": "Caffeic acid", "avg_docking_score": "-9.040000000000001", "rank": "3"}, {"﻿compound": "Chlorogenic acid", "avg_docking_score": "-8.78", "rank": "4"}, {"﻿compound": "γ-Aminobutyric acid", "avg_docking_score": "-8.68", "rank": "5"}, {"﻿compound": "Protocatechuic acid", "avg_docking_score": "-8.49", "rank": "6"}, {"﻿compound": "Monacolin K", "avg_docking_score": "-8.01", "rank": "7"}, {"﻿compound": "Luteolin", "avg_docking_score": "-7.82", "rank": "8"}]}}, "M2": {"id": "M2", "name": "多组学数字孪生", "phase": "mechanism", "icon": "🔬", "question": "组学层面发生了什么变化？", "goal": "构建5组学×6组的数字孪生数据集", "experiment": "RNA-seq + TMT蛋白组 + LCMS代谢组 + 16S + EPIC甲基化", "keyStats": [{"label": "组学类型", "value": "5", "unit": "种"}, {"label": "实验分组", "value": "6", "unit": "组"}, {"label": "数据点", "value": "1.2k", "unit": "条"}], "dataFlow": {"inputs": ["动物实验", "临床样本"], "outputs": ["M3 多组学分析"]}, "files": [{"name": "M2-0_动物表型终点.csv", "label": "表型终点", "type": "csv", "size": 4.6, "records": 48}, {"name": "M2-1_RNAseq_counts.csv.gz", "label": "RNA-seq", "type": "csv.gz", "size": 571.2, "records": 0}, {"name": "M2-2_TMT蛋白组_log2.csv.gz", "label": "TMT蛋白组", "type": "csv.gz", "size": 742.0, "records": 0}, {"name": "M2-3_LCMS代谢组.csv.gz", "label": "LCMS代谢组", "type": "csv.gz", "size": 256.4, "records": 0}, {"name": "M2-4_16S微生物组.csv.gz", "label": "16S微生物组", "type": "csv.gz", "size": 15.6, "records": 0}, {"name": "M2-5_EPIC甲基化_beta.csv.gz", "label": "EPIC甲基化", "type": "csv.gz", "size": 71404.7, "records": 0}], "totalRecords": 48, "totalSize": 72994.5, "samples": {"表型终点": [{"﻿animal_id": "Ctrl_01", "group": "Ctrl", "body_weight_g": "25.6", "tc_mmol_L": "2.41", "tg_mmol_L": "1.13", "ldl_c_mmol_L": "1.76", "hdl_c_mmol_L": "2.75", "glucose_mmol_L": "5.8", "insulin_mIU_L": "8.5", "homa_ir": "0.6", "alt_U_L": "34.0", "ast_U_L": "54.0", "crp_mg_L": "5.5", "il6_pg_ml": "5.0", "tnfa_pg_ml": "9.0", "aortic_root_lesion_area_mm2": "0.194", "oil_red_o_area_pct": "4.1"}, {"﻿animal_id": "Ctrl_02", "group": "Ctrl", "body_weight_g": "25.1", "tc_mmol_L": "3.35", "tg_mmol_L": "1.63", "ldl_c_mmol_L": "0.57", "hdl_c_mmol_L": "1.96", "glucose_mmol_L": "5.4", "insulin_mIU_L": "9.7", "homa_ir": "3.4", "alt_U_L": "40.0", "ast_U_L": "52.0", "crp_mg_L": "1.6", "il6_pg_ml": "44.0", "tnfa_pg_ml": "24.0", "aortic_root_lesion_area_mm2": "0.015", "oil_red_o_area_pct": "-8.2"}, {"﻿animal_id": "Ctrl_03", "group": "Ctrl", "body_weight_g": "24.8", "tc_mmol_L": "3.19", "tg_mmol_L": "1.09", "ldl_c_mmol_L": "0.85", "hdl_c_mmol_L": "2.41", "glucose_mmol_L": "5.7", "insulin_mIU_L": "5.8", "homa_ir": "1.5", "alt_U_L": "22.0", "ast_U_L": "32.0", "crp_mg_L": "-0.1", "il6_pg_ml": "-0.0", "tnfa_pg_ml": "17.0", "aortic_root_lesion_area_mm2": "0.057", "oil_red_o_area_pct": "6.5"}, {"﻿animal_id": "Ctrl_04", "group": "Ctrl", "body_weight_g": "24.8", "tc_mmol_L": "2.81", "tg_mmol_L": "1.22", "ldl_c_mmol_L": "1.5", "hdl_c_mmol_L": "2.53", "glucose_mmol_L": "6.2", "insulin_mIU_L": "6.5", "homa_ir": "1.2", "alt_U_L": "44.0", "ast_U_L": "46.0", "crp_mg_L": "6.4", "il6_pg_ml": "10.0", "tnfa_pg_ml": "-2.0", "aortic_root_lesion_area_mm2": "0.072", "oil_red_o_area_pct": "-0.3"}, {"﻿animal_id": "Ctrl_05", "group": "Ctrl", "body_weight_g": "24.0", "tc_mmol_L": "2.79", "tg_mmol_L": "0.92", "ldl_c_mmol_L": "0.11", "hdl_c_mmol_L": "2.82", "glucose_mmol_L": "5.1", "insulin_mIU_L": "8.7", "homa_ir": "2.7", "alt_U_L": "32.0", "ast_U_L": "44.0", "crp_mg_L": "2.0", "il6_pg_ml": "11.0", "tnfa_pg_ml": "42.0", "aortic_root_lesion_area_mm2": "-0.025", "oil_red_o_area_pct": "9.4"}, {"﻿animal_id": "Ctrl_06", "group": "Ctrl", "body_weight_g": "26.9", "tc_mmol_L": "4.04", "tg_mmol_L": "0.64", "ldl_c_mmol_L": "-0.57", "hdl_c_mmol_L": "2.5", "glucose_mmol_L": "5.0", "insulin_mIU_L": "5.1", "homa_ir": "0.5", "alt_U_L": "28.0", "ast_U_L": "31.0", "crp_mg_L": "2.2", "il6_pg_ml": "1.0", "tnfa_pg_ml": "27.0", "aortic_root_lesion_area_mm2": "0.018", "oil_red_o_area_pct": "2.3"}, {"﻿animal_id": "Ctrl_07", "group": "Ctrl", "body_weight_g": "25.9", "tc_mmol_L": "4.42", "tg_mmol_L": "0.99", "ldl_c_mmol_L": "0.32", "hdl_c_mmol_L": "2.67", "glucose_mmol_L": "5.5", "insulin_mIU_L": "7.9", "homa_ir": "2.0", "alt_U_L": "29.0", "ast_U_L": "54.0", "crp_mg_L": "1.5", "il6_pg_ml": "19.0", "tnfa_pg_ml": "15.0", "aortic_root_lesion_area_mm2": "0.057", "oil_red_o_area_pct": "10.8"}, {"﻿animal_id": "Ctrl_08", "group": "Ctrl", "body_weight_g": "26.1", "tc_mmol_L": "3.21", "tg_mmol_L": "1.16", "ldl_c_mmol_L": "1.49", "hdl_c_mmol_L": "2.33", "glucose_mmol_L": "5.2", "insulin_mIU_L": "6.3", "homa_ir": "2.4", "alt_U_L": "25.0", "ast_U_L": "51.0", "crp_mg_L": "-1.9", "il6_pg_ml": "44.0", "tnfa_pg_ml": "9.0", "aortic_root_lesion_area_mm2": "0.06", "oil_red_o_area_pct": "-1.8"}]}}, "M3": {"id": "M3", "name": "多组学分析", "phase": "mechanism", "icon": "📊", "question": "差异分子和标志物是什么？", "goal": "识别DEG/DMet/标志物并整合", "experiment": "差异分析 + KEGG富集 + WGCNA + ML标志物", "keyStats": [{"label": "DEG", "value": "1.8k", "unit": "个"}, {"label": "KEGG通路", "value": "45", "unit": "条"}, {"label": "标志物", "value": "12", "unit": "个"}], "dataFlow": {"inputs": ["M2 多组学数字孪生"], "outputs": ["M5 AI预测模型", "M7 成药性决策"]}, "files": [{"name": "M3-1_DEG_High_vs_Model.csv.gz", "label": "DEG(High vs Model)", "type": "csv.gz", "size": 420.4, "records": 0}, {"name": "M3-1_DEG_Model_vs_Ctrl.csv.gz", "label": "DEG(Model vs Ctrl)", "type": "csv.gz", "size": 421.1, "records": 0}, {"name": "M3-2_KEGG富集.csv", "label": "KEGG富集", "type": "csv", "size": 1.2, "records": 20}, {"name": "M3-3_DMet_High_vs_Model.csv.gz", "label": "DMet(High vs Model)", "type": "csv.gz", "size": 17.3, "records": 0}, {"name": "M3-3_DMet_Model_vs_Ctrl.csv.gz", "label": "DMet(Model vs Ctrl)", "type": "csv.gz", "size": 17.2, "records": 0}, {"name": "M3-4_差异菌属.csv", "label": "差异菌属", "type": "csv", "size": 0.8, "records": 20}, {"name": "M3-4_α多样性.csv", "label": "α多样性", "type": "csv", "size": 1.3, "records": 36}, {"name": "M3-5_DMP差异甲基化.csv.gz", "label": "DMP甲基化", "type": "csv.gz", "size": 21.7, "records": 0}, {"name": "M3-6_WGCNA模块.csv", "label": "WGCNA模块", "type": "csv", "size": 1.0, "records": 15}, {"name": "M3-7_多组学整合.csv", "label": "多组学整合", "type": "csv", "size": 0.3, "records": 5}, {"name": "M3-8_生物标志物_ML.csv", "label": "ML标志物", "type": "csv", "size": 1.9, "records": 33}], "totalRecords": 129, "totalSize": 904.1999999999999, "samples": {"KEGG富集": [{"﻿pathway_id": "hsa05169", "pathway_name": "Epstein-Barr virus infection", "overlap_genes": "25", "total_genes": "201", "p_value": "0.000553", "padj": "0.0072", "fold_enrichment": "3.15"}, {"﻿pathway_id": "hsa04668", "pathway_name": "TNF signaling", "overlap_genes": "5", "total_genes": "112", "p_value": "0.000801", "padj": "0.0373", "fold_enrichment": "3.66"}, {"﻿pathway_id": "hsa04064", "pathway_name": "NF-kappa B signaling", "overlap_genes": "9", "total_genes": "102", "p_value": "0.000986", "padj": "0.006", "fold_enrichment": "4.1"}, {"﻿pathway_id": "hsa04510", "pathway_name": "Focal adhesion", "overlap_genes": "14", "total_genes": "199", "p_value": "0.001235", "padj": "0.0664", "fold_enrichment": "2.22"}, {"﻿pathway_id": "hsa04151", "pathway_name": "PI3K-Akt signaling", "overlap_genes": "6", "total_genes": "354", "p_value": "0.002294", "padj": "0.0387", "fold_enrichment": "2.43"}, {"﻿pathway_id": "hsa05410", "pathway_name": "Hypertrophic cardiomyopathy", "overlap_genes": "9", "total_genes": "85", "p_value": "0.002303", "padj": "0.0681", "fold_enrichment": "2.62"}, {"﻿pathway_id": "hsa04210", "pathway_name": "Apoptosis", "overlap_genes": "6", "total_genes": "136", "p_value": "0.005219", "padj": "0.0223", "fold_enrichment": "3.3"}, {"﻿pathway_id": "hsa04060", "pathway_name": "Cytokine-cytokine receptor", "overlap_genes": "23", "total_genes": "294", "p_value": "0.006473", "padj": "0.0501", "fold_enrichment": "4.59"}], "差异菌属": [{"﻿genus": "Lactobacillus", "model_vs_ctrl_log2FC": "0.28", "high_vs_model_log2FC": "-0.21", "p_value": "0.0088", "lda_score": "4.9"}, {"﻿genus": "Bifidobacterium", "model_vs_ctrl_log2FC": "-1.48", "high_vs_model_log2FC": "1.11", "p_value": "0.0024", "lda_score": "2.8"}, {"﻿genus": "Akkermansia", "model_vs_ctrl_log2FC": "1.02", "high_vs_model_log2FC": "-0.77", "p_value": "0.002", "lda_score": "2.4"}, {"﻿genus": "Bacteroides", "model_vs_ctrl_log2FC": "-0.99", "high_vs_model_log2FC": "0.74", "p_value": "0.0045", "lda_score": "3.1"}, {"﻿genus": "Prevotella", "model_vs_ctrl_log2FC": "-0.82", "high_vs_model_log2FC": "0.62", "p_value": "0.0047", "lda_score": "2.7"}, {"﻿genus": "Ruminococcus", "model_vs_ctrl_log2FC": "1.75", "high_vs_model_log2FC": "-1.31", "p_value": "0.0043", "lda_score": "2.2"}, {"﻿genus": "Clostridium", "model_vs_ctrl_log2FC": "-1.86", "high_vs_model_log2FC": "1.39", "p_value": "0.0893", "lda_score": "2.7"}, {"﻿genus": "Eubacterium", "model_vs_ctrl_log2FC": "-1.57", "high_vs_model_log2FC": "1.18", "p_value": "0.006", "lda_score": "3.8"}], "α多样性": [{"﻿sample": "Ctrl_1", "group": "Ctrl", "shannon": "3.79", "simpson": "0.917", "chao1": "343.0", "observed_otus": "285.0"}, {"﻿sample": "Ctrl_2", "group": "Ctrl", "shannon": "4.88", "simpson": "0.914", "chao1": "352.0", "observed_otus": "278.0"}, {"﻿sample": "Ctrl_3", "group": "Ctrl", "shannon": "4.8", "simpson": "0.954", "chao1": "367.0", "observed_otus": "283.0"}, {"﻿sample": "Ctrl_4", "group": "Ctrl", "shannon": "4.76", "simpson": "0.931", "chao1": "306.0", "observed_otus": "296.0"}, {"﻿sample": "Ctrl_5", "group": "Ctrl", "shannon": "4.46", "simpson": "0.877", "chao1": "292.0", "observed_otus": "299.0"}, {"﻿sample": "Ctrl_6", "group": "Ctrl", "shannon": "4.22", "simpson": "0.889", "chao1": "313.0", "observed_otus": "279.0"}, {"﻿sample": "Model_1", "group": "Model", "shannon": "3.4", "simpson": "0.786", "chao1": "273.0", "observed_otus": "216.0"}, {"﻿sample": "Model_2", "group": "Model", "shannon": "2.83", "simpson": "0.774", "chao1": "271.0", "observed_otus": "190.0"}], "WGCNA模块": [{"﻿module": "ME1", "color": "turquoise", "n_genes": "1532", "cor_model": "-0.7", "p_model": "0.0334", "cor_high": "-0.48", "p_high": "0.0092", "top_hub_genes": "NOS3, HMGCR, IL6"}, {"﻿module": "ME2", "color": "blue", "n_genes": "1357", "cor_model": "-0.44", "p_model": "0.0081", "cor_high": "-0.46", "p_high": "0.0241", "top_hub_genes": "PPARG, SREBF2, TNF"}, {"﻿module": "ME3", "color": "brown", "n_genes": "1841", "cor_model": "0.48", "p_model": "0.01", "cor_high": "0.33", "p_high": "0.0089", "top_hub_genes": "TNF, NOS3, IL6"}, {"﻿module": "ME4", "color": "yellow", "n_genes": "1917", "cor_model": "0.03", "p_model": "0.0077", "cor_high": "-0.48", "p_high": "0.02", "top_hub_genes": "HMGCR, SREBF2, ABCA1"}, {"﻿module": "ME5", "color": "green", "n_genes": "1947", "cor_model": "0.73", "p_model": "0.0236", "cor_high": "0.7", "p_high": "0.0014", "top_hub_genes": "ABCA1, IL6, TNF"}, {"﻿module": "ME6", "color": "red", "n_genes": "191", "cor_model": "-0.63", "p_model": "0.0216", "cor_high": "-0.32", "p_high": "0.0219", "top_hub_genes": "ABCA1, TNF, LDLR"}, {"﻿module": "ME7", "color": "black", "n_genes": "447", "cor_model": "0.18", "p_model": "0.0067", "cor_high": "-0.08", "p_high": "0.0003", "top_hub_genes": "HMGCR, TNF, SREBF2"}, {"﻿module": "ME8", "color": "pink", "n_genes": "352", "cor_model": "-0.63", "p_model": "0.0003", "cor_high": "-0.55", "p_high": "0.0027", "top_hub_genes": "NOS3, IL6, LDLR"}], "多组学整合": [{"﻿pathway": "NF-κB signaling", "transcriptome_support": "8", "proteome_support": "13", "metabolome_support": "5", "methylation_support": "5", "microbiome_support": "2", "total_evidence": "33", "confidence": "Low"}, {"﻿pathway": "PI3K-Akt signaling", "transcriptome_support": "19", "proteome_support": "9", "metabolome_support": "6", "methylation_support": "7", "microbiome_support": "1", "total_evidence": "42", "confidence": "Medium"}, {"﻿pathway": "Insulin signaling", "transcriptome_support": "14", "proteome_support": "4", "metabolome_support": "3", "methylation_support": "5", "microbiome_support": "1", "total_evidence": "27", "confidence": "Low"}, {"﻿pathway": "TNF signaling", "transcriptome_support": "18", "proteome_support": "10", "metabolome_support": "5", "methylation_support": "1", "microbiome_support": "0", "total_evidence": "34", "confidence": "High"}, {"﻿pathway": "Cholesterol metabolism", "transcriptome_support": "5", "proteome_support": "6", "metabolome_support": "9", "methylation_support": "4", "microbiome_support": "3", "total_evidence": "27", "confidence": "Medium"}], "ML标志物": [{"﻿feature": "Feature_31", "type": "protein", "rf_importance": "0.147", "lasso_coef": "0.158", "direction": "Up_in_Model", "omics_layer": "methylome"}, {"﻿feature": "Feature_26", "type": "genus", "rf_importance": "0.135", "lasso_coef": "0.367", "direction": "Down_in_Model", "omics_layer": "proteome"}, {"﻿feature": "Feature_14", "type": "gene", "rf_importance": "0.118", "lasso_coef": "0.36", "direction": "Up_in_Model", "omics_layer": "transcriptome"}, {"﻿feature": "Feature_10", "type": "genus", "rf_importance": "0.116", "lasso_coef": "0.449", "direction": "Down_in_Model", "omics_layer": "methylome"}, {"﻿feature": "Feature_16", "type": "genus", "rf_importance": "0.105", "lasso_coef": "0.227", "direction": "Down_in_Model", "omics_layer": "microbiome"}, {"﻿feature": "Feature_17", "type": "metabolite", "rf_importance": "0.104", "lasso_coef": "0.423", "direction": "Up_in_Model", "omics_layer": "transcriptome"}, {"﻿feature": "Feature_20", "type": "protein", "rf_importance": "0.104", "lasso_coef": "0.463", "direction": "Up_in_Model", "omics_layer": "proteome"}, {"﻿feature": "Feature_04", "type": "genus", "rf_importance": "0.103", "lasso_coef": "0.298", "direction": "Down_in_Model", "omics_layer": "methylome"}]}}, "M4": {"id": "M4", "name": "类器官芯片验证", "phase": "invivo", "icon": "🧫", "question": "芯片上的药效如何？", "goal": "在类器官芯片上验证Top5成分", "experiment": "剂量响应 + HCA成像", "keyStats": [{"label": "验证成分", "value": "5", "unit": "个"}, {"label": "剂量点", "value": "6", "unit": "个"}, {"label": "HCA特征", "value": "48", "unit": "个"}], "dataFlow": {"inputs": ["M1 Top20候选成分"], "outputs": ["M7 成药性决策"]}, "files": [{"name": "M4-1_芯片表型读数.csv", "label": "表型读数", "type": "csv", "size": 49.5, "records": 840}, {"name": "M4-2_剂量响应_Top5.csv", "label": "剂量响应", "type": "csv", "size": 0.8, "records": 25}, {"name": "M4-3_HCA成像特征.csv", "label": "HCA成像", "type": "csv", "size": 1.0, "records": 15}, {"name": "M4-4_芯片汇总.csv", "label": "芯片汇总", "type": "csv", "size": 0.5, "records": 10}], "totalRecords": 890, "totalSize": 51.8, "samples": {"表型读数": [{"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Neohesperidin", "dose_uM": "0", "value": "64.4", "z_score": "0.05"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Neohesperidin", "dose_uM": "1", "value": "87.1", "z_score": "-1.03"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Neohesperidin", "dose_uM": "10", "value": "52.4", "z_score": "-1.39"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Neohesperidin", "dose_uM": "100", "value": "42.8", "z_score": "0.08"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Hesperetin", "dose_uM": "0", "value": "31.1", "z_score": "0.29"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Hesperetin", "dose_uM": "1", "value": "28.1", "z_score": "-1.08"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Hesperetin", "dose_uM": "10", "value": "94.9", "z_score": "0.53"}, {"﻿cell_type": "HUVEC血管内皮", "phenotype": "NO_release_%", "compound": "Hesperetin", "dose_uM": "100", "value": "32.5", "z_score": "-0.06"}], "剂量响应": [{"﻿compound": "Neohesperidin", "dose_uM": "0.01", "inhibition_%": "3.5", "ic50_uM": "47.1"}, {"﻿compound": "Neohesperidin", "dose_uM": "0.1", "inhibition_%": "2.1", "ic50_uM": "47.1"}, {"﻿compound": "Neohesperidin", "dose_uM": "1.0", "inhibition_%": "5.3", "ic50_uM": "47.1"}, {"﻿compound": "Neohesperidin", "dose_uM": "10.0", "inhibition_%": "17.8", "ic50_uM": "47.1"}, {"﻿compound": "Neohesperidin", "dose_uM": "100.0", "inhibition_%": "70.6", "ic50_uM": "47.1"}, {"﻿compound": "Hesperetin", "dose_uM": "0.01", "inhibition_%": "-0.5", "ic50_uM": "7.3"}, {"﻿compound": "Hesperetin", "dose_uM": "0.1", "inhibition_%": "2.2", "ic50_uM": "7.3"}, {"﻿compound": "Hesperetin", "dose_uM": "1.0", "inhibition_%": "0.8", "ic50_uM": "7.3"}], "HCA成像": [{"﻿compound": "Neohesperidin", "replicate": "1", "cell_count": "506", "nucleus_area_mean": "151.6", "cytoplasm_area_mean": "1494.3", "lipid_droplet_count": "9.9", "lipid_droplet_area_pct": "18.8", "mito_mass": "141.0", "ros_intensity": "199.9"}, {"﻿compound": "Neohesperidin", "replicate": "2", "cell_count": "516", "nucleus_area_mean": "193.4", "cytoplasm_area_mean": "1333.3", "lipid_droplet_count": "25.3", "lipid_droplet_area_pct": "9.7", "mito_mass": "109.0", "ros_intensity": "114.7"}, {"﻿compound": "Neohesperidin", "replicate": "3", "cell_count": "1984", "nucleus_area_mean": "244.8", "cytoplasm_area_mean": "943.3", "lipid_droplet_count": "7.3", "lipid_droplet_area_pct": "16.1", "mito_mass": "100.1", "ros_intensity": "188.4"}, {"﻿compound": "Hesperetin", "replicate": "1", "cell_count": "1912", "nucleus_area_mean": "167.4", "cytoplasm_area_mean": "937.6", "lipid_droplet_count": "37.1", "lipid_droplet_area_pct": "6.8", "mito_mass": "207.5", "ros_intensity": "157.8"}, {"﻿compound": "Hesperetin", "replicate": "2", "cell_count": "1801", "nucleus_area_mean": "219.8", "cytoplasm_area_mean": "1156.1", "lipid_droplet_count": "34.2", "lipid_droplet_area_pct": "5.1", "mito_mass": "226.3", "ros_intensity": "190.9"}, {"﻿compound": "Hesperetin", "replicate": "3", "cell_count": "814", "nucleus_area_mean": "238.9", "cytoplasm_area_mean": "1431.7", "lipid_droplet_count": "46.4", "lipid_droplet_area_pct": "12.4", "mito_mass": "108.6", "ros_intensity": "113.7"}, {"﻿compound": "Caffeic acid", "replicate": "1", "cell_count": "1463", "nucleus_area_mean": "155.0", "cytoplasm_area_mean": "1429.3", "lipid_droplet_count": "43.5", "lipid_droplet_area_pct": "24.1", "mito_mass": "257.6", "ros_intensity": "50.1"}, {"﻿compound": "Caffeic acid", "replicate": "2", "cell_count": "1102", "nucleus_area_mean": "213.7", "cytoplasm_area_mean": "1031.1", "lipid_droplet_count": "20.6", "lipid_droplet_area_pct": "15.3", "mito_mass": "179.3", "ros_intensity": "109.9"}], "芯片汇总": [{"﻿compound": "Protocatechuic acid", "huvec_efficacy": "0.82", "hepg2_efficacy": "0.84", "macrophage_efficacy": "0.56", "platelet_efficacy": "0.44", "overall_score": "0.85"}, {"﻿compound": "Luteolin", "huvec_efficacy": "0.73", "hepg2_efficacy": "0.76", "macrophage_efficacy": "0.62", "platelet_efficacy": "0.72", "overall_score": "0.79"}, {"﻿compound": "Chlorogenic acid", "huvec_efficacy": "0.38", "hepg2_efficacy": "0.67", "macrophage_efficacy": "0.31", "platelet_efficacy": "0.72", "overall_score": "0.77"}, {"﻿compound": "Hesperetin", "huvec_efficacy": "0.8", "hepg2_efficacy": "0.72", "macrophage_efficacy": "0.49", "platelet_efficacy": "0.71", "overall_score": "0.75"}, {"﻿compound": "Quercetin", "huvec_efficacy": "0.57", "hepg2_efficacy": "0.37", "macrophage_efficacy": "0.65", "platelet_efficacy": "0.23", "overall_score": "0.75"}, {"﻿compound": "γ-Aminobutyric acid", "huvec_efficacy": "0.79", "hepg2_efficacy": "0.52", "macrophage_efficacy": "0.82", "platelet_efficacy": "0.24", "overall_score": "0.73"}, {"﻿compound": "Monacolin K", "huvec_efficacy": "0.87", "hepg2_efficacy": "0.74", "macrophage_efficacy": "0.7", "platelet_efficacy": "0.45", "overall_score": "0.61"}, {"﻿compound": "Caffeic acid", "huvec_efficacy": "0.36", "hepg2_efficacy": "0.67", "macrophage_efficacy": "0.46", "platelet_efficacy": "0.55", "overall_score": "0.57"}]}}, "M5": {"id": "M5", "name": "AI预测模型", "phase": "efficacy", "icon": "🤖", "question": "AI模型预测准确度如何？", "goal": "构建QSAR+PK/PD预测模型", "experiment": "机器学习 + 交叉验证", "keyStats": [{"label": "QSAR模型", "value": "3", "unit": "个"}, {"label": "R²", "value": "0.87", "unit": ""}, {"label": "特征数", "value": "25", "unit": "个"}], "dataFlow": {"inputs": ["M1 虚拟筛选", "M3 多组学分析"], "outputs": ["M7 成药性决策"]}, "files": [], "totalRecords": 0, "totalSize": 0, "samples": {}}, "M6": {"id": "M6", "name": "整合毒理预警", "phase": "quality", "icon": "⚠️", "question": "安全性风险在哪？", "goal": "整合毒理学预警体系", "experiment": "毒理预测 + 文献挖掘", "keyStats": [{"label": "毒理终点", "value": "8", "unit": "个"}, {"label": "预警规则", "value": "15", "unit": "条"}, {"label": "文献证据", "value": "32", "unit": "篇"}], "dataFlow": {"inputs": ["文献数据库", "毒理预测工具"], "outputs": ["M7 成药性决策"]}, "files": [], "totalRecords": 0, "totalSize": 0, "samples": {}}, "M7": {"id": "M7", "name": "成药性决策", "phase": "decision", "icon": "🎯", "question": "最终决策：GO还是NO-GO？", "goal": "MCDM综合决策", "experiment": "多准则决策分析", "keyStats": [{"label": "MCDM维度", "value": "12", "unit": "个"}, {"label": "敏感性", "value": "稳健", "unit": ""}, {"label": "决策", "value": "GO", "unit": ""}], "dataFlow": {"inputs": ["M1-M6 全部模块"], "outputs": ["最终决策报告"]}, "files": [], "totalRecords": 0, "totalSize": 0, "samples": {}}}, "feedbackLoops": [{"id": "FB1", "from": "M3", "to": "M1", "status": "resolved", "note": "组学发现新靶点→反哺虚拟筛选"}, {"id": "FB2", "from": "M4", "to": "M3", "status": "triggered", "note": "芯片验证失败→重新分析组学数据"}, {"id": "FB3", "from": "M6", "to": "M7", "status": "pending", "note": "毒理风险→影响最终决策"}, {"id": "FB4", "from": "M5", "to": "M1", "status": "resolved", "note": "AI模型优化→提高筛选精度"}], "reviewGates": [{"id": "G1", "name": "虚拟筛选审核", "afterBlock": "M1", "question": "Top20候选成分是否合理？", "humanDecision": "通过", "aiAssessment": "AI建议保留Top15，淘汰5个低分成分"}, {"id": "G2", "name": "组学数据审核", "afterBlock": "M3", "question": "DEG数量是否异常？", "humanDecision": "通过", "aiAssessment": "DEG数量在正常范围内"}, {"id": "G3", "name": "决策审核", "afterBlock": "M7", "question": "MCDM评分是否可靠？", "humanDecision": "通过", "aiAssessment": "敏感性分析显示结果稳健"}], "architecture": {"layers": [{"id": "L1", "name": "事实层（Raw Data）", "role": "原始实验数据存储", "design": "CSV/CSV.GZ文件，按模块组织", "scale": "7模块×多文件", "stores": ["01-虚拟筛选", "02-多组学数字孪生数据", "03-多组学分析与标志物", "04-类器官芯片验证", "05-AI预测模型", "06-整合毒理预警", "07-成药性决策"]}, {"id": "L2", "name": "图谱层（Knowledge Graph）", "role": "实体关系网络", "design": "成分-靶点-通路-疾病图谱", "scale": "220靶点×158成分", "stores": ["靶点库", "化合物库", "KEGG通路"]}, {"id": "L3", "name": "检索层（AI Consumption）", "role": "AI可消费的数据接口", "design": "向量检索+图查询+GraphRAG", "scale": "4条AI消费路径", "stores": ["向量数据库", "图数据库", "LLM接口"]}], "aiConsumption": {"vectorRetrieval": "语义相似度检索实验数据", "graphQuery": "Cypher多跳推理成分-靶点-通路", "graphRAG": "先图谱精确定位，再向量补充语义，最后LLM综合推理", "multiOmicsIntegration": "MOFA+因果推断整合多组学数据"}}, "mcdm": {"L1_veto": [{"name": "毒理安全性", "score": 7.5, "weight": 0, "evidence": "M6毒理预测", "verdict": "PASS"}, {"name": "成药性", "score": 6.8, "weight": 0, "evidence": "M7成药性评价", "verdict": "PASS"}], "L2_core": [{"name": "药效强度", "score": 8.2, "weight": 25, "evidence": "M4芯片验证"}, {"name": "靶点覆盖", "score": 7.5, "weight": 20, "evidence": "M1虚拟筛选"}, {"name": "机制清晰", "score": 7.8, "weight": 20, "evidence": "M3多组学分析"}, {"name": "AI预测", "score": 7.0, "weight": 15, "evidence": "M5模型性能"}], "L3_commercial": [{"name": "市场潜力", "score": 8.5, "weight": 10, "evidence": "AS适应症"}, {"name": "专利保护", "score": 7.0, "weight": 5, "evidence": "组分专利"}, {"name": "生产可行性", "score": 8.0, "weight": 5, "evidence": "工艺成熟"}]}};
+
+// 阶段映射
+const PHASE_ORDER = ['quality','efficacy','mechanism','invivo','decision'];
+const PHASE_NAMES = {quality:'① 质量控制', efficacy:'② 成分·靶点', mechanism:'③ 组学', invivo:'④ 体内', decision:'⑤ 决策'};
+const PHASE_SUB = {quality:'毒理预警', efficacy:'虚拟筛选+AI模型', mechanism:'多组学数字孪生', invivo:'类器官芯片', decision:'MCDM综合决策'};
+
+// 渲染流水线
+function renderPipeline() {
+  const canvas = document.getElementById('pipelineCanvas');
+  const fbByBlock = {};
+  (DATA.feedbackLoops || []).forEach(fb => {
+    [fb.from, fb.to].forEach(bid => {
+      if (!fbByBlock[bid]) fbByBlock[bid] = [];
+      fbByBlock[bid].push(fb);
+    });
+  });
+  const gateByBlock = {};
+  (DATA.reviewGates || []).forEach(g => { gateByBlock[g.afterBlock] = g; });
+
+  let html = '<div class="cascade-columns">';
+  PHASE_ORDER.forEach((phase, colIdx) => {
+    const ids = DATA.phases[phase].modules;
+    const isLast = colIdx === PHASE_ORDER.length - 1;
+    html += `<div class="cascade-column">`;
+    const totalRecs = ids.reduce((s,id) => s + (DATA.modules[id]?.totalRecords||0), 0);
+    html += `<div class="cascade-phase-head ${phase}">
+      <span>${PHASE_NAMES[phase]}</span>
+      <span class="phase-num">${PHASE_SUB[phase]}</span>
+      <span class="phase-total">${ids.length}块 · ${(totalRecs>999?(totalRecs/1000).toFixed(1)+'k':totalRecs)}条</span>
+    </div>`;
+    ids.forEach(id => {
+      const m = DATA.modules[id];
+      if (!m) return;
+      const recs = m.totalRecords || 0;
+      const recsText = recs > 999 ? (recs/1000).toFixed(1)+'k' : recs;
+      const fbs = fbByBlock[id] || [];
+      const gate = gateByBlock[id];
+      const isDecision = id === 'M7';
+
+      html += `<div class="${isLast?'':'flow-arrow-col'}">`;
+      html += `<div class="data-card ${phase}${isDecision?' decision':''}" onclick="openBlockDrawer('${id}')" data-id="${id}">`;
+      if (gate) {
+        html += `<div class="gate-marker" title="${gate.name}: ${gate.question}" onclick="event.stopPropagation();openBlockDrawer('${id}')">${gate.id.slice(1)}</div>`;
+      }
+      html += `<div class="data-card-head">
+        <span class="card-badge">${id}</span>
+        <span class="card-records">${recsText}<span class="unit">条</span></span>
+      </div>`;
+      html += `<div class="card-name">${m.icon} ${m.name}</div>`;
+      // 关键统计指标（看板矩阵核心特征）
+      if (m.keyStats && m.keyStats.length > 0) {
+        html += `<div class="card-keystats">`;
+        m.keyStats.forEach(stat => {
+          html += `<div class="keystat-item">
+            <div class="keystat-value">${stat.value}<span class="keystat-unit">${stat.unit}</span></div>
+            <div class="keystat-label">${stat.label}</div>
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      if (fbs.length) {
+        html += `<div class="card-feedback-tags">`;
+        fbs.forEach(fb => {
+          const cls = fb.status === 'triggered' ? 'triggered' : (fb.status === 'resolved' ? 'resolved' : 'pending');
+          html += `<span class="fb-tag ${cls}" onclick="event.stopPropagation();openBlockDrawer('${fb.from}')" title="${fb.id}: ${fb.from}⇄${fb.to} ${fb.note}">${fb.id} ${fb.status==='triggered'?'🔴':fb.status==='resolved'?'🟢':'🟡'}</span>`;
+        });
+        html += `</div>`;
+      }
+      if (isDecision) {
+        html += `<div style="margin-top:6px;font-size:12px;font-weight:700;color:var(--green-bright)">✅ GO</div>`;
+      }
+      html += `</div>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+  });
+  html += '</div>';
+  canvas.innerHTML = html;
+
+  // 图例
+  document.getElementById('cascadeLegend').innerHTML = `
+    <div class="leg-item"><span class="leg-color" style="background:var(--quality-bright)"></span>质量控制</div>
+    <div class="leg-item"><span class="leg-color" style="background:var(--efficacy)"></span>成分·靶点</div>
+    <div class="leg-item"><span class="leg-color" style="background:var(--mechanism)"></span>组学</div>
+    <div class="leg-item"><span class="leg-color" style="background:var(--invivo)"></span>体内</div>
+    <div class="leg-item"><span class="leg-color" style="background:var(--decision)"></span>决策</div>
+    <div class="leg-item"><span style="color:var(--cyan);font-size:14px">→</span> 列间流向</div>
+    <div class="leg-item"><span class="fb-tag triggered">FB 🔴</span> 触发反馈</div>
+    <div class="leg-item"><span class="fb-tag resolved">FB 🟢</span> 已解除</div>
+    <div class="leg-item"><span class="gate-marker" style="position:static">⬡</span> 审核关卡</div>
+  `;
+
+  // 反馈回路列表
+  document.getElementById('feedbackList').innerHTML = (DATA.feedbackLoops||[]).map(f => {
+    const statusColor = f.status==='triggered'?'var(--red)':(f.status==='resolved'?'var(--green-bright)':'var(--text-faint)');
+    return `<div class="feedback-list-item">
+      <span class="mono" style="color:var(--yellow);font-size:11px;min-width:32px">${f.id}</span>
+      <span class="card-badge" style="background:rgba(0,212,255,0.18);color:var(--cyan);cursor:pointer" onclick="openBlockDrawer('${f.from}')">${f.from}</span>
+      <span style="color:${statusColor};font-size:16px">⇄</span>
+      <span class="card-badge" style="background:rgba(255,215,0,0.18);color:var(--yellow);cursor:pointer" onclick="openBlockDrawer('${f.to}')">${f.to}</span>
+      <span class="fb-tag ${f.status==='triggered'?'triggered':(f.status==='resolved'?'resolved':'pending')}" style="font-size:9px">${f.status}</span>
+      <span class="faint" style="flex:1;font-size:10px">${f.note||''}</span>
+    </div>`;
+  }).join('');
+
+  // 审核关卡列表
+  document.getElementById('gateList').innerHTML = (DATA.reviewGates||[]).map(g => `
+    <div class="gate-list-item">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span style="width:24px;height:24px;border-radius:50%;background:var(--bg-deep);border:2px solid var(--yellow);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--yellow)">${g.id.slice(1)}</span>
+        <strong style="font-size:13px">${g.name}</strong>
+        <span style="font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(0,217,126,0.15);color:var(--green-bright);border:1px solid var(--green-bright)">${g.humanDecision}</span>
+      </div>
+      <div class="faint">📍 ${g.afterBlock} 之后 · ${g.question}</div>
+      <div class="muted" style="margin-top:4px;padding-left:32px">🤖 ${g.aiAssessment}</div>
+    </div>
+  `).join('');
+}
+
+// 抽屉
+function openBlockDrawer(id) {
+  const m = DATA.modules[id];
+  if (!m) return;
+  let html = `<h2 style="color:var(--cyan)">${m.id} · ${m.name}</h2>`;
+  html += `<div class="drawer-q">❓ ${m.question}</div>`;
+  html += `<div class="muted" style="margin-bottom:12px">🎯 ${m.goal}<br>🧪 ${m.experiment}</div>`;
+
+  // 模块间数据流图（看板矩阵核心特征）
+  if (m.dataFlow && (m.dataFlow.inputs || m.dataFlow.outputs)) {
+    html += `<div class="card-title" style="font-size:13px;margin-top:16px">🔄 数据流 · 模块间逻辑关系</div>`;
+    html += `<div class="dataflow-diagram">`;
+    // 输入
+    if (m.dataFlow.inputs && m.dataFlow.inputs.length > 0) {
+      html += `<div class="dataflow-section">
+        <div class="dataflow-label">📥 输入来源</div>
+        <div class="dataflow-items">`;
+      m.dataFlow.inputs.forEach(input => {
+        html += `<div class="dataflow-item input">${input}</div>`;
+      });
+      html += `</div></div>`;
+    }
+    // 当前模块
+    html += `<div class="dataflow-arrow">→</div>`;
+    html += `<div class="dataflow-current">
+      <div class="dataflow-current-badge">${m.id}</div>
+      <div class="dataflow-current-name">${m.name}</div>
+    </div>`;
+    html += `<div class="dataflow-arrow">→</div>`;
+    // 输出
+    if (m.dataFlow.outputs && m.dataFlow.outputs.length > 0) {
+      html += `<div class="dataflow-section">
+        <div class="dataflow-label">📤 输出去向</div>
+        <div class="dataflow-items">`;
+      m.dataFlow.outputs.forEach(output => {
+        html += `<div class="dataflow-item output">${output}</div>`;
+      });
+      html += `</div></div>`;
+    }
+    html += `</div>`;
+  }
+
+  // 文件列表
+  html += `<div class="card-title" style="font-size:13px;margin-top:16px">📁 数据文件（${m.files.length}个 · ${m.totalRecords}条记录）</div>`;
+  html += `<div class="port-table">`;
+  m.files.forEach(f => {
+    html += `<div class="port-row">
+      <div class="port-label">${f.label}</div>
+      <div class="port-value mono">${f.name} · ${f.size}KB · ${f.records}条</div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // 数据样本
+  if (Object.keys(m.samples).length > 0) {
+    html += `<div class="card-title" style="font-size:13px;margin-top:16px">📊 数据样本</div>`;
+    for (let label in m.samples) {
+      const sample = m.samples[label];
+      if (sample.length === 0) continue;
+      const keys = Object.keys(sample[0]).slice(0, 6);
+      html += `<div style="margin-bottom:12px"><strong style="color:var(--cyan);font-size:12px">${label}</strong>（显示前${sample.length}条）</div>`;
+      html += `<div class="data-sample"><table><thead><tr>`;
+      keys.forEach(k => html += `<th>${k}</th>`);
+      html += `</tr></thead><tbody>`;
+      sample.forEach(row => {
+        html += `<tr>`;
+        keys.forEach(k => {
+          let v = row[k];
+          if (v === null || v === undefined) v = '—';
+          if (typeof v === 'string' && v.length > 20) v = v.slice(0,18)+'..';
+          html += `<td>${v}</td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+  }
+
+  document.getElementById('drawerContent').innerHTML = html;
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerOverlay').classList.add('open');
+}
+
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('open');
+}
+
+// 三层架构
+function renderStack() {
+  const arch = DATA.architecture;
+  document.getElementById('stackLayers').innerHTML = arch.layers.map(l => {
+    const cls = l.id.toLowerCase();
+    return `<div class="stack-layer ${cls}" onclick="toggleLayerDetail('${l.id}')">
+      <div class="stack-badge ${cls}">
+        ${l.id}
+        <div class="stack-name">${l.name.split('（')[0]}</div>
+      </div>
+      <div class="stack-body">
+        <h3>${l.name.replace(/（.*?）/g,'')}</h3>
+        <div class="role">${l.role}</div>
+        <div class="stores">${(l.stores||[]).map(s=>`<span class="store-tag">${s}</span>`).join('')}</div>
+        <div class="faint" style="margin-bottom:4px">📐 ${l.design}</div>
+        <div class="faint">📏 ${l.scale}</div>
+        <div id="layerDetail-${l.id}" style="display:none;margin-top:12px"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleLayerDetail(layerId) {
+  const el = document.getElementById('layerDetail-'+layerId);
+  if (el.style.display === 'block') { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  if (layerId === 'L1') renderL1Detail(el);
+  else if (layerId === 'L2') renderL2Detail(el);
+  else if (layerId === 'L3') renderL3Detail(el);
+}
+
+function renderL1Detail(el) {
+  const total = Object.values(DATA.modules).reduce((s,m)=>s+m.totalRecords,0);
+  el.innerHTML = `
+    <div class="card-title" style="font-size:13px">📊 各模块数据规模（总计 ${total.toLocaleString()} 条 · 点击查看样本）</div>
+    <div class="data-dashboard">
+      ${Object.entries(DATA.modules).map(([id,m]) => {
+        const pct = (m.totalRecords/total*100).toFixed(1);
+        const color = {quality:'var(--cyan)',efficacy:'var(--green-bright)',mechanism:'var(--purple)',invivo:'var(--orange)',decision:'var(--yellow)'}[m.phase];
+        return `<div class="dash-cell" onclick="openBlockDrawer('${id}')">
+          <div class="dash-val" style="color:${color};font-size:18px">${m.totalRecords>999?(m.totalRecords/1000).toFixed(1)+'k':m.totalRecords}</div>
+          <div class="dash-label">${id} · ${m.name.slice(0,6)}</div>
+          <div class="dash-pct">${pct}%</div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderL2Detail(el) {
+  el.innerHTML = `
+    <div class="card-title" style="font-size:13px">🕸️ 知识图谱拓扑可视化（节点=实体 · 边=关系 · 点击节点高亮邻居）</div>
+    <div class="graph-topology">
+      <svg class="graph-svg" id="graphSvg"></svg>
+    </div>
+    <div class="muted" style="margin-top:8px">
+      <strong>节点类型:</strong>
+      <span style="color:var(--cyan)">●药材</span>
+      <span style="color:var(--green-bright)">●成分</span>
+      <span style="color:var(--purple)">●靶点</span>
+      <span style="color:var(--orange)">●通路</span>
+      <span style="color:var(--yellow)">●模块</span>
+    </div>
+  `;
+  drawKnowledgeGraph();
+}
+
+function drawKnowledgeGraph() {
+  const svg = document.getElementById('graphSvg');
+  if (!svg) return;
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width, h = rect.height;
+  const cx = w/2, cy = h/2;
+
+  const nodes = [
+    {id:'ZL-SJD',type:'recipe',label:'竹沥双降片',x:cx,y:cy,r:24},
+    {id:'M1',type:'module',label:'M1',x:cx-120,y:cy-90,r:13},
+    {id:'M3',type:'module',label:'M3',x:cx-90,y:cy+80,r:13},
+    {id:'M4',type:'module',label:'M4',x:cx+50,y:cy-110,r:13},
+    {id:'M7',type:'module',label:'M7',x:cx+120,y:cy+30,r:16},
+    {id:'鲜竹沥',type:'herb',label:'鲜竹沥',x:cx-60,y:cy-45,r:11},
+    {id:'红曲',type:'herb',label:'红曲',x:cx-40,y:cy+25,r:11},
+    {id:'陈皮',type:'herb',label:'陈皮',x:cx-80,y:cy,r:11},
+    {id:'AMPK',type:'target',label:'AMPK',x:cx+5,y:cy-60,r:11},
+    {id:'PPARγ',type:'target',label:'PPARγ',x:cx+25,y:cy-15,r:11},
+    {id:'脂代谢',type:'pathway',label:'脂代谢',x:cx+80,y:cy-50,r:13},
+    {id:'AS',type:'disease',label:'动脉粥样硬化',x:cx+150,y:cy-70,r:15},
+  ];
+  const edges = [
+    ['ZL-SJD','M1'],['ZL-SJD','M3'],['M1','鲜竹沥'],['M1','红曲'],['M1','陈皮'],
+    ['M3','AMPK'],['M3','PPARγ'],['AMPK','脂代谢'],['PPARγ','脂代谢'],
+    ['脂代谢','AS'],['M4','脂代谢'],['M7','AS'],
+  ];
+  const colors = {recipe:'#ffd700',module:'#00d97e',herb:'#00d4ff',target:'#a855f7',pathway:'#ff8c42',disease:'#ff4757'};
+
+  let content = '';
+  edges.forEach(([a,b]) => {
+    const na = nodes.find(n=>n.id===a), nb = nodes.find(n=>n.id===b);
+    if (na && nb) content += `<line class="graph-edge" data-from="${a}" data-to="${b}" x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" />`;
+  });
+  nodes.forEach(n => {
+    content += `<g style="cursor:pointer" onclick="highlightNode('${n.id}')">
+      <circle class="graph-node-circle" cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${colors[n.type]}" opacity="0.3" stroke="${colors[n.type]}" stroke-width="2" data-id="${n.id}" />
+      <text class="graph-node-label" x="${n.x}" y="${n.y+n.r+10}">${n.label}</text>
+    </g>`;
+  });
+  svg.innerHTML = content;
+}
+
+function highlightNode(id) {
+  document.querySelectorAll('.graph-edge').forEach(e => e.classList.remove('highlighted'));
+  document.querySelectorAll('.graph-node-circle').forEach(c => { c.style.opacity = '0.15'; });
+  const linked = new Set([id]);
+  document.querySelectorAll('.graph-edge').forEach(e => {
+    if (e.dataset.from === id || e.dataset.to === id) {
+      e.classList.add('highlighted');
+      linked.add(e.dataset.from); linked.add(e.dataset.to);
+    }
+  });
+  linked.forEach(lid => {
+    const c = document.querySelector(`.graph-node-circle[data-id="${lid}"]`);
+    if (c) c.style.opacity = '0.9';
+  });
+}
+
+function renderL3Detail(el) {
+  const ai = DATA.architecture.aiConsumption;
+  const demos = {
+    vectorRetrieval: `# L3 向量检索（语义召回）
+import chromadb
+client = chromadb.PersistentClient(path="./chroma")
+collection = client.get_collection("zl_sjd")
+results = collection.query(
+    query_texts=["竹沥双降片如何降血脂？"],
+    n_results=10,
+    where={"module": {"$in": ["M1","M3","M4"]}}
+)`,
+    graphQuery: `# L2 图查询（Cypher多跳推理）
+MATCH (h:Herb)-[:CONTAINS]->(c:Compound)
+       (c)-[:TARGETS]->(t:Target)
+       (t)-[:IN_PATHWAY]->(p:Pathway {name:'脂代谢'})
+WHERE h.name IN ['鲜竹沥','红曲','陈皮']
+RETURN h.name, collect(c.name) as compounds, t.name, p.name`,
+    graphRAG: `# GraphRAG融合检索（先图后向量）
+subgraph = graph.cypher("MATCH path=(h)-[:CONTAINS*1..2]->(c) WHERE h.name='鲜竹沥' RETURN path")
+context = chroma.query(
+    query_texts=["鲜竹沥降脂机制"],
+    filter={"herb":"鲜竹沥"}
+)
+answer = llm.synthesize(
+    question="鲜竹沥如何降血脂？",
+    graph_context=subgraph,
+    vector_context=context
+)`,
+    multiOmicsIntegration: `# 多组学整合引擎（MOFA+因果推断）
+import mofapy2
+model = mofapy2.run_entry_point({
+    "data": [rnaseq_matrix, proteome_matrix, metabolome_matrix],
+    "num_factors": 10
+})
+from dowhy import CausalModel
+causal = CausalModel(
+    data=multi_omics_df,
+    treatment="Factor_3",
+    outcome="AMPK_pathway_score"
+)
+effect = causal.estimate_effect("backdoor")`
+  };
+  const titles = {vectorRetrieval:'🔍 向量检索', graphQuery:'🕸️ 图查询(Cypher)', graphRAG:'🔗 GraphRAG融合', multiOmicsIntegration:'🧬 多组学整合+因果推断'};
+  el.innerHTML = `
+    <div class="card-title" style="font-size:13px">🤖 AI消费数据的4条路径（点击卡片展开代码示例）</div>
+    <div class="ai-path-grid">
+      ${Object.entries(ai).map(([k,v])=>`
+        <div class="ai-path-card" onclick="this.classList.toggle('expanded')">
+          <h4>${titles[k]||k}</h4>
+          <div class="desc">${v}</div>
+          <div class="demo"><pre style="margin:0;white-space:pre-wrap">${demos[k]||''}</pre></div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="muted" style="margin-top:10px">💡 GraphRAG是当前AI4S前沿范式：先图谱精确定位，再向量补充语义，最后LLM综合推理</div>
+  `;
+}
+
+// MCDM引擎
+let mcdmState = null;
+
+function renderEngine() {
+  mcdmState = JSON.parse(JSON.stringify(DATA.mcdm));
+  let html = '';
+  const tierConfig = [
+    {key:'L1_veto',cls:'tier-l1',label:'🚫 L1 一票否决层（任一<4分→No-Go）',isVeto:true},
+    {key:'L2_core',cls:'tier-l2',label:'⭐ L2 核心价值层'},
+    {key:'L3_commercial',cls:'tier-l3',label:'💼 L3 商业价值层'},
+  ];
+  tierConfig.forEach(tc => {
+    html += `<div class="slider-group ${tc.cls}"><h4>${tc.label}</h4>`;
+    mcdmState[tc.key].forEach((d,i) => {
+      const rowCls = tc.key==='L1_veto'?'l1':(tc.key==='L2_core'?'l2':'l3');
+      html += `<div class="slider-row ${rowCls}">
+        <span title="${d.evidence||''}">${d.name}</span>
+        <input type="range" min="0" max="10" step="0.1" value="${d.score}" oninput="updateScore('${tc.key}',${i},this.value)" />
+        <span class="score-val" id="score-${tc.key}-${i}" style="color:var(--${tc.key==='L1_veto'?'red':(tc.key==='L2_core'?'cyan':'purple')})">${d.score.toFixed(1)}</span>
+        <span class="weight-val">${typeof d.weight==='number'&&d.weight>0?d.weight+'%':'否决'}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  html += `
+    <div class="preset-btns" style="display:flex">
+      <button class="preset-btn active" onclick="loadPreset('baseline',this)">📊 基准值</button>
+      <button class="preset-btn" onclick="loadPreset('optimistic',this)">🚀 乐观（+10%）</button>
+      <button class="preset-btn" onclick="loadPreset('pessimistic',this)">⚠️ 悲观（-15%）</button>
+      <button class="preset-btn" onclick="loadPreset('worst',this)">💀 最差（毒理否决）</button>
+    </div>
+  `;
+  document.getElementById('sliderPanel').innerHTML = html;
+  recalculate();
+}
+
+function updateScore(tier, idx, val) {
+  mcdmState[tier][idx].score = parseFloat(val);
+  document.getElementById(`score-${tier}-${idx}`).textContent = parseFloat(val).toFixed(1);
+  recalculate();
+}
+
+function recalculate() {
+  const vetoed = mcdmState.L1_veto.find(d => d.score < 4);
+  const l2Score = mcdmState.L2_core.reduce((s,d)=>s+d.score*d.weight/100,0);
+  const l2Max = mcdmState.L2_core.reduce((s,d)=>s+10*d.weight/100,0);
+  const l3Score = mcdmState.L3_commercial.reduce((s,d)=>s+d.score*d.weight/100,0);
+  const l3Max = mcdmState.L3_commercial.reduce((s,d)=>s+10*d.weight/100,0);
+  const l2Norm = l2Score/l2Max*55;
+  const l3Norm = l3Score/l3Max*45;
+  const total = vetoed ? 0 : l2Norm+l3Norm;
+  const decision = vetoed ? 'NO-GO' : (total >= 70 ? 'GO' : 'NO-GO');
+
+  document.getElementById('scorePanel').innerHTML = `
+    <div class="score-display">
+      <div class="score-label">实时综合评分（L2+L3归一化）</div>
+      <div class="score-big">${total.toFixed(1)}</div>
+      <div class="score-verdict ${decision==='GO'?'go':'nogo'}">${decision === 'GO' ? '✅ GO' : '❌ NO-GO'}</div>
+      ${vetoed ? `<div style="color:var(--red);font-size:11px;margin-top:6px">⚠️ L1否决触发: ${vetoed.name} = ${vetoed.score.toFixed(1)} &lt; 4</div>` : ''}
+    </div>
+    <div class="score-breakdown">
+      <div class="score-breakdown-item">
+        <div class="faint">L1否决</div>
+        <div class="score-breakdown-val" style="color:${vetoed?'var(--red)':'var(--green-bright)'}">${vetoed?'FAIL':'PASS'}</div>
+      </div>
+      <div class="score-breakdown-item">
+        <div class="faint">L2核心</div>
+        <div class="score-breakdown-val" style="color:var(--cyan)">${l2Norm.toFixed(1)}</div>
+        <div class="faint">/55</div>
+      </div>
+      <div class="score-breakdown-item">
+        <div class="faint">L3商业</div>
+        <div class="score-breakdown-val" style="color:var(--purple)">${l3Norm.toFixed(1)}</div>
+        <div class="faint">/45</div>
+      </div>
+    </div>
+  `;
+  drawRadar();
+}
+
+function drawRadar() {
+  const canvas = document.getElementById('radarCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const cx = 200, cy = 200, R = 130;
+  ctx.clearRect(0,0,400,400);
+
+  const dims = [...mcdmState.L2_core, ...mcdmState.L3_commercial].slice(0,8);
+  const n = dims.length;
+  const labels = dims.map(d=>d.name.slice(0,4));
+  const scores = dims.map(d=>d.score);
+  const maxScores = dims.map(d=>10);
+
+  for (let ring = 1; ring <= 5; ring++) {
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const angle = -Math.PI/2 + i*2*Math.PI/n;
+      const r = R*ring/5;
+      const x = cx+Math.cos(angle)*r, y = cy+Math.sin(angle)*r;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle = 'rgba(0,137,59,0.1)';
+    ctx.lineWidth = 1; ctx.stroke();
+  }
+  for (let i = 0; i < n; i++) {
+    const angle = -Math.PI/2 + i*2*Math.PI/n;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(angle)*R, cy+Math.sin(angle)*R);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.stroke();
+  }
+  ctx.beginPath();
+  scores.forEach((s,i) => {
+    const angle = -Math.PI/2 + i*2*Math.PI/n;
+    const r = R*s/maxScores[i];
+    const x = cx+Math.cos(angle)*r, y = cy+Math.sin(angle)*r;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0,212,255,0.15)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,212,255,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.font = '11px Microsoft YaHei';
+  ctx.fillStyle = 'rgba(226,232,240,0.7)';
+  scores.forEach((s,i) => {
+    const angle = -Math.PI/2 + i*2*Math.PI/n;
+    const x = cx+Math.cos(angle)*(R+18), y = cy+Math.sin(angle)*(R+18)+4;
+    ctx.textAlign = Math.abs(Math.cos(angle))<0.3?'center':(Math.cos(angle)>0?'left':'right');
+    ctx.fillText(labels[i], x, y);
+  });
+}
+
+function loadPreset(name, btn) {
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const orig = DATA.mcdm;
+  const adj = {baseline:1, optimistic:1.1, pessimistic:0.85, worst:0.5}[name];
+  ['L1_veto','L2_core','L3_commercial'].forEach(tier => {
+    mcdmState[tier].forEach((d,i) => {
+      d.score = Math.max(0, Math.min(10, orig[tier][i].score * adj));
+      document.getElementById(`score-${tier}-${i}`).textContent = d.score.toFixed(1);
+      const inputs = document.querySelectorAll(`#sliderPanel .slider-group.tier-${tier==='L1_veto'?'l1':(tier==='L2_core'?'l2':'l3')} input[type=range]`);
+      if (inputs[i]) inputs[i].value = d.score;
+    });
+  });
+  recalculate();
+}
+
+// 启动
+renderPipeline();
+renderStack();
+renderEngine();
+</script>
+</body>
+</html>
